@@ -57,7 +57,7 @@ li{padding:5px 0}
 <button class="secondary" id="restart">最初から</button>
 <button class="danger" id="stop" disabled>停止</button>
 </div>
-<div class="smallnote">全47枚をシャッフルし、各札を2回ずつ読み上げます。<br>音声は端末・ブラウザの日本語音声を使用します。</div>
+<div class="smallnote">全47枚をシャッフルし、各札を2回ずつ読み上げます。<br>音声：Google Cloud Text-to-Speech（Aoede）</div>
 </section>
 <details class="listbox">
 <summary>読み札一覧（47枚）</summary>
@@ -115,7 +115,8 @@ const cards = [
 ["を", "乙女らが 通う学舎 セシリアに", "おとめらが かようまなびや せしりあに"]
 ]
 const $=id=>document.getElementById(id);
-let order=[], index=0, pass=0, active=false, paused=false, timer=null, utterance=null, runToken=0;
+let order=[], index=0, pass=0, active=false, paused=false, timer=null, runToken=0, playing=false;
+const audio=new Audio(); audio.preload="auto";
 const total=cards.length;
 function shuffle(){order=cards.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}}
 function render(){
@@ -125,7 +126,7 @@ function render(){
   const [kana,poem,spoken]=cards[order[index]];
   $("kana").textContent=`「${kana}」`;
   $("poem").textContent=poem;
-  $("hint").textContent=active?(paused?"一時停止中":`${pass+1}回目 / 全2回`):"各札を2回、間隔1秒で読みます";
+  $("hint").textContent=active?(paused?"一時停止中":`${Math.min(pass+1,2)}回目 / 全2回`):"各札を2回、間隔1秒で読みます";
   $("round").textContent=active?(paused?"一時停止":`読み上げ中 · ${index+1}枚目`):"待機中";
 }
 function buttons(){
@@ -135,56 +136,52 @@ function buttons(){
  $("next").disabled=!active;
  $("stop").disabled=!active;
 }
+function cancelAudio(){
+ runToken++; clearTimeout(timer); timer=null; playing=false;
+ audio.onended=null; audio.onerror=null; audio.pause();
+}
+function fail(token){
+ if(token!==runToken||!active)return;
+ cancelAudio(); active=false; paused=false; buttons();
+ $("round").textContent="音声エラー";
+ $("hint").textContent="音声を再生できませんでした。通信状態やaudioフォルダを確認し、再度スタートしてください。";
+}
 function speak(token){
- if(token!==runToken||!active||paused)return;
- const [kana,poem,spoken]=cards[order[index]];
- pass++;
- render();
- utterance=new SpeechSynthesisUtterance(spoken);
- utterance.lang="ja-JP"; utterance.rate=0.88; utterance.pitch=1;
- utterance.onend=()=>{if(token!==runToken||!active||paused)return;
-   if(pass===1){timer=setTimeout(()=>speak(token),1000);}
-   else {index++;pass=0;if(index>=total){active=false;render();buttons();}else{render();timer=setTimeout(()=>speak(token),650);}}
+ if(token!==runToken||!active||paused||index>=total)return;
+ render(); playing=true;
+ audio.src=`audio/${String(order[index]+1).padStart(2,"0")}.mp3`;
+ audio.onended=()=>{
+  if(token!==runToken||!active)return;
+  playing=false; pass++;
+  if(pass===2){index++;pass=0;if(index>=total){active=false;render();buttons();return;}render();}
+  if(!paused)timer=setTimeout(()=>speak(token),pass===1?1000:650);
  };
- utterance.onerror=(e)=>{
-   if(e.error==="canceled"||e.error==="interrupted")return;
-   active=false;paused=false;clearTimeout(timer);buttons();
-   $("round").textContent="音声エラー";
-   $("hint").textContent="音声を開始できませんでした。Safariで開き直して、消音モードや音量も確認してください。";
- };
- speechSynthesis.speak(utterance);
+ audio.onerror=()=>fail(token);
+ audio.play().catch(()=>{if(!paused)fail(token);});
 }
 function start(){
- if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
-   $("hint").textContent="この画面では音声読み上げが使えません。HTMLをSafariで開いてください。";
-   alert("この画面では音声読み上げに対応していません。ファイルをiPhoneのSafariで開いてお試しください。");
-   return;
- }
  if(index>=total){index=0;pass=0;shuffle();}
- if(order.length===0)shuffle();
- runToken++;active=true;paused=false;buttons();
- // Clear any stale speech queue left by a previous browser session.
- speechSynthesis.cancel();
- speak(runToken);
+ if(!order.length)shuffle();
+ cancelAudio();active=true;paused=false;buttons();speak(runToken);
 }
 function pause(){
  if(!active)return;
- if(!paused){paused=true;clearTimeout(timer);speechSynthesis.pause();}
- else{paused=false;speechSynthesis.resume();if(!speechSynthesis.speaking&&!speechSynthesis.pending)speak(runToken);}
+ if(!paused){paused=true;clearTimeout(timer);audio.pause();}
+ else{paused=false;if(playing){const token=runToken;audio.play().catch(()=>fail(token));}else{speak(runToken);}}
  render();buttons();
 }
 function next(){
  if(!active)return;
- clearTimeout(timer);speechSynthesis.cancel();runToken++;index++;pass=0;
- if(index>=total){active=false;render();buttons();return;}
- const token=runToken;render();setTimeout(()=>speak(token),250);
+ cancelAudio();index++;pass=0;
+ if(index>=total){active=false;paused=false;render();buttons();return;}
+ render();buttons();if(!paused)speak(runToken);
 }
 function stop(){
- runToken++;clearTimeout(timer);speechSynthesis.cancel();active=false;paused=false;pass=0;render();buttons();
+ cancelAudio();active=false;paused=false;pass=0;render();buttons();
  $("hint").textContent="停止しました。「読み上げスタート」で続きから再開できます";
 }
 function restart(){
- runToken++;clearTimeout(timer);speechSynthesis.cancel();active=false;paused=false;index=0;pass=0;shuffle();render();buttons();
+ cancelAudio();active=false;paused=false;index=0;pass=0;shuffle();render();buttons();
 }
 $("start").addEventListener("click",start);
 $("pause").addEventListener("click",pause);
@@ -192,7 +189,7 @@ $("next").addEventListener("click",next);
 $("stop").addEventListener("click",stop);
 $("restart").addEventListener("click",restart);
 $("poemlist").innerHTML=cards.map(([k,p])=>`<li><b>${k}</b>　${p}</li>`).join("");
-render();buttons();
+shuffle();render();buttons();
 </script>
 </body>
 </html>
