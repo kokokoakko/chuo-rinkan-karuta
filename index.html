@@ -149,7 +149,7 @@ function fail(token){
 function speak(token){
  if(token!==runToken||!active||paused||index>=total)return;
  render(); playing=true;
- audio.src=`audio/${String(order[index]+1).padStart(2,"0")}.mp3`;
+ audio.src=`${String(order[index]+1).padStart(2,"0")}.mp3`;
  audio.onended=()=>{
   if(token!==runToken||!active)return;
   playing=false; pass++;
