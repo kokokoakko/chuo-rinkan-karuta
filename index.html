@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173f35">
+<title>中央林間加留多｜読み手</title>
+<style>
+:root{color-scheme:light;--green:#173f35;--cream:#fbf8ef;--ink:#1e2924;--muted:#68736d;--gold:#d6b66d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+main{max-width:680px;margin:auto;padding:24px 18px 40px}
+header{text-align:center;margin:12px 0 22px}
+h1{font-size:clamp(25px,6vw,34px);margin:0;color:var(--green);letter-spacing:.06em}
+.subtitle{color:var(--muted);font-size:13px;margin-top:8px}
+.panel{background:white;border:1px solid #e5e0d3;border-radius:22px;padding:22px;box-shadow:0 8px 24px #24352b0c}
+.status{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px}
+.progress{height:8px;background:#e9e7df;border-radius:99px;overflow:hidden;margin:12px 0 22px}
+#bar{height:100%;width:0;background:var(--green);transition:width .2s}
+.card{background:#f7f5ed;border:2px solid var(--green);border-radius:16px;min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 16px;text-align:center}
+#kana{font-size:22px;color:var(--green);font-weight:700;margin-bottom:14px}
+#poem{font-size:clamp(21px,5.4vw,29px);line-height:1.9;font-weight:650;letter-spacing:.04em;overflow-wrap:anywhere}
+#hint{font-size:13px;color:var(--muted);margin-top:12px;min-height:1.3em}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+button{font:inherit;font-weight:650;border:0;border-radius:14px;padding:15px 12px;min-height:52px;cursor:pointer}
+button:disabled{opacity:.42;cursor:not-allowed}
+.primary{background:var(--green);color:white;grid-column:1/-1;font-size:18px}
+.secondary{background:#ecefe9;color:var(--green)}
+.danger{background:#f4e9e5;color:#874a3d}
+.smallnote{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;margin:18px 4px 0}
+.listbox{margin-top:18px}
+summary{cursor:pointer;color:var(--green);font-weight:650;padding:10px 2px}
+ol{padding-left:24px;line-height:1.7;font-size:14px}
+li{padding:5px 0}
+.done{color:var(--green);font-weight:700;text-align:center;padding:24px 8px}
+@media (max-width:420px){main{padding:18px 13px 30px}.panel{padding:16px}.card{min-height:180px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>中央林間加留多</h1>
+<div class="subtitle">ランダム読み上げ・読み手アプリ</div>
+</header>
+<section class="panel">
+<div class="status"><span id="counter">0 / 47 枚</span><span id="round">待機中</span></div>
+<div class="progress"><div id="bar"></div></div>
+<div class="card" aria-live="polite">
+<div id="kana">🎴</div>
+<div id="poem">「読み上げスタート」を押してください</div>
+<div id="hint">各札を2回、間隔1秒で読みます</div>
+</div>
+<div class="controls">
+<button class="primary" id="start">▶ 読み上げスタート</button>
+<button class="secondary" id="pause" disabled>一時停止</button>
+<button class="secondary" id="next" disabled>次の札へ</button>
+<button class="secondary" id="restart">最初から</button>
+<button class="danger" id="stop" disabled>停止</button>
+</div>
+<div class="smallnote">全47枚をシャッフルし、各札を2回ずつ読み上げます。<br>音声は端末・ブラウザの日本語音声を使用します。</div>
+</section>
+<details class="listbox">
+<summary>読み札一覧（47枚）</summary>
+<ol id="poemlist"></ol>
+</details>
+</main>
+<script>
+const cards = [
+["あ", "アンゴラに 夢を託して 鷲澤さん", "アンゴラに ゆめをたくして わしざわさん"],
+["い", "異業種が 集い語らう 交流會", "いぎょうしゅが つどいかたらう こうりゅうかい"],
+["う", "内山は 公所新開と 謂われたり", "うちやまは ぐぞしんかいと いわれたり"],
+["え", "江戸時代 巡見使通る 座間街道", "えどじだい じゅんけんしとおる ざまかいどう"],
+["お", "小田急は 昭和四年に 開通し", "おだきゅうは しょうわよねんに かいつうし"],
+["か", "加留多札 作ろう切手 郵便局", "かるたふだ つくろうきって ゆうびんきょく"],
+["き", "金妻の ロケ地で一躍 有名に", "きんつまの ろけちで いちやく ゆうめいに"],
+["く", "草分けは 洋畫家田中 清隆氏", "くさわけは ようがかたなか きよたかし"],
+["け", "喧噪を 抜けて相模の ゴルフ場", "けんそうを ぬけてさがみの ごるふじょう"],
+["こ", "古民家を ステーキハウスに うかい亭", "こみんかを すてーきはうすに うかいてい"],
+["さ", "相模ハム 今マンションに 田崎邸", "さがみはむ いままんしょんに たざきてい"],
+["し", "十分團 外車で防火 誇らしく", "じゅうぶんだん がいしゃでぼうか ほこらしく"],
+["す", "すすき野に 聳えて見事 一本松", "すすきのに そびえてみごと いっぽんまつ"],
+["せ", "関取の 丁髷姿 角力場", "せきとりの ちょんまげすがた すもうじょう"],
+["そ", "空高く ゼット機の音 今日も亦", "そらたかく ぜっときのおと きょうもまた"],
+["た", "多胡公園 翁と媼で 睦まじく", "たごこうえん おきなとおうなで むつまじく"],
+["ち", "中林小 大杉山を 切り開き", "ちゅうりんしょう おおすぎやまを きりひらき"],
+["つ", "つき中生 ジャージの色も 学年別", "つきちゅうせい じゃーじのいろも がくねんべつ"],
+["て", "でいら窪 東急奔り 駅ビルに", "でいらくぼ とうきゅうはしり えきびるに"],
+["と", "徳馬さん 日中友交 礎えに", "とくまさん にっちゅうゆうこう いしづえに"],
+["な", "七重八重 山吹の花 今は見ず", "ななえやえ やまぶきのはな いまはみず"],
+["に", "日本の 音響つくる 犬マーク", "にっぽんの おんきょうつくる いぬまーく"],
+["ぬ", "射干玉の 夕月懸かる 柿の木山", "ぬばたまの ゆうづきかかる かきのきやま"],
+["ね", "練り歩く 神輿でわっしょい 秋祭り", "ねりあるく みこしでわっしょい あきまつり"],
+["の", "野火除けに 茅花が靡く 野路の春", "のびよけに つばながなびく のじのはる"],
+["は", "畑湿す 水路變じて 遊歩道", "はたしめす すいろへんじて ゆうほどう"],
+["ひ", "低き屋根 将校ハウス 建ち並び", "ひくきやね しょうこうはうす たちならび"],
+["ふ", "文學と 仙人掌博士 龍膽寺", "ぶんがくと さぼてんはかせ りゅうたんじ"],
+["へ", "勉學と スポーツ育む 和高生", "べんがくと すぽーつはぐくむ わこうせい"],
+["ほ", "法輪寺 お不動様と 親しまれ", "ほうりんじ おふどうさまと したしまれ"],
+["ま", "秣場の 争い多し 村境", "まぐさばの あらそいおおし むらざかい"],
+["み", "見え隠れ 丹沢越しに 富士の山", "みえかくれ たんざわごしに ふじのやま"],
+["む", "邨内に 都市が生まれて 八十年", "むらうちに としがうまれて はちじゅうねん"],
+["め", "明治より 鶴間新町 墾かれる", "めいじより つるましんまち ひらかれる"],
+["も", "百舌目白 鵯小啄木鳥の 姿見る", "もずめじろ ひよどりこげらの すがたみる"],
+["や", "八百屋から オオゼキの名で スーパーに", "やおやから おおぜきのなで すーぱーに"],
+["ゆ", "夢を漕ぎ 一輪車倶楽部 日本一", "ゆめをこぎ いちりんしゃくらぶ にほんいち"],
+["よ", "横濱と 道志を結ぶ 水道路", "よこはまと どうしをむすぶ すいどうみち"],
+["ら", "ランドセル 背負う児増えて 緑野小", "らんどせる せおうこふえて みどりのしょう"],
+["り", "林間と 雖も林 あまり無し", "りんかんと いえどもはやし あまりなし"],
+["る", "瑠璃色の 花咲く山路 遠のけり", "るりいろの はなさくやまじ とおのけり"],
+["れ", "連綿と 皇神之宮 九鬼の杜", "れんめんと すめがみのみや くきのもり"],
+["ろ", "浪漫生む 水原一瓢 能舞台", "ろまんうむ みずはらいっぴょう のうぶたい"],
+["わ", "わくらばを 驛広に撒く 梧葉かな", "わくらばを えきひろにまく ごようかな"],
+["ゐ", "縁有り 中林に住み 幾星霜", "えにしあり ちゅうりんにすみ いくせいそう"],
+["ゑ", "家康も 頼朝も来た 下鶴間", "いえやすも よりとももきた しもつるま"],
+["を", "乙女らが 通う学舎 セシリアに", "おとめらが かようまなびや せしりあに"]
+]
+const $=id=>document.getElementById(id);
+let order=[], index=0, pass=0, active=false, paused=false, timer=null, utterance=null, runToken=0;
+const total=cards.length;
+function shuffle(){order=cards.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}}
+function render(){
+  $("counter").textContent=`${Math.min(index,total)} / ${total} 枚`;
+  $("bar").style.width=`${index/total*100}%`;
+  if(index>=total){$("kana").textContent="🎉";$("poem").textContent="全47枚、読み終わりました！";$("hint").textContent="おつかれさまでした";$("round").textContent="完了";return;}
+  const [kana,poem,spoken]=cards[order[index]];
+  $("kana").textContent=`「${kana}」`;
+  $("poem").textContent=poem;
+  $("hint").textContent=active?(paused?"一時停止中":`${pass+1}回目 / 全2回`):"各札を2回、間隔1秒で読みます";
+  $("round").textContent=active?(paused?"一時停止":`読み上げ中 · ${index+1}枚目`):"待機中";
+}
+function buttons(){
+ $("start").disabled=active;
+ $("pause").disabled=!active;
+ $("pause").textContent=paused?"再開":"一時停止";
+ $("next").disabled=!active;
+ $("stop").disabled=!active;
+}
+function speak(token){
+ if(token!==runToken||!active||paused)return;
+ const [kana,poem,spoken]=cards[order[index]];
+ pass++;
+ render();
+ utterance=new SpeechSynthesisUtterance(spoken);
+ utterance.lang="ja-JP"; utterance.rate=0.88; utterance.pitch=1;
+ utterance.onend=()=>{if(token!==runToken||!active||paused)return;
+   if(pass===1){timer=setTimeout(()=>speak(token),1000);}
+   else {index++;pass=0;if(index>=total){active=false;render();buttons();}else{render();timer=setTimeout(()=>speak(token),650);}}
+ };
+ utterance.onerror=(e)=>{
+   if(e.error==="canceled"||e.error==="interrupted")return;
+   active=false;paused=false;clearTimeout(timer);buttons();
+   $("round").textContent="音声エラー";
+   $("hint").textContent="音声を開始できませんでした。Safariで開き直して、消音モードや音量も確認してください。";
+ };
+ speechSynthesis.speak(utterance);
+}
+function start(){
+ if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)){
+   $("hint").textContent="この画面では音声読み上げが使えません。HTMLをSafariで開いてください。";
+   alert("この画面では音声読み上げに対応していません。ファイルをiPhoneのSafariで開いてお試しください。");
+   return;
+ }
+ if(index>=total){index=0;pass=0;shuffle();}
+ if(order.length===0)shuffle();
+ runToken++;active=true;paused=false;buttons();
+ // Clear any stale speech queue left by a previous browser session.
+ speechSynthesis.cancel();
+ speak(runToken);
+}
+function pause(){
+ if(!active)return;
+ if(!paused){paused=true;clearTimeout(timer);speechSynthesis.pause();}
+ else{paused=false;speechSynthesis.resume();if(!speechSynthesis.speaking&&!speechSynthesis.pending)speak(runToken);}
+ render();buttons();
+}
+function next(){
+ if(!active)return;
+ clearTimeout(timer);speechSynthesis.cancel();runToken++;index++;pass=0;
+ if(index>=total){active=false;render();buttons();return;}
+ const token=runToken;render();setTimeout(()=>speak(token),250);
+}
+function stop(){
+ runToken++;clearTimeout(timer);speechSynthesis.cancel();active=false;paused=false;pass=0;render();buttons();
+ $("hint").textContent="停止しました。「読み上げスタート」で続きから再開できます";
+}
+function restart(){
+ runToken++;clearTimeout(timer);speechSynthesis.cancel();active=false;paused=false;index=0;pass=0;shuffle();render();buttons();
+}
+$("start").addEventListener("click",start);
+$("pause").addEventListener("click",pause);
+$("next").addEventListener("click",next);
+$("stop").addEventListener("click",stop);
+$("restart").addEventListener("click",restart);
+$("poemlist").innerHTML=cards.map(([k,p])=>`<li><b>${k}</b>　${p}</li>`).join("");
+render();buttons();
+</script>
+</body>
+</html>
